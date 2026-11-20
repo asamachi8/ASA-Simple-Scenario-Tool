@@ -37,7 +37,7 @@ const set = (k, v) => {
 let patches = get(K.patches, {});
 let cur = get(K.cur, '');
 let myName = get(K.name, '');
-let conf = Object.assign({ theme: 'dark', fs: 'm' }, get(K.set, {}));
+let conf = Object.assign({ theme: 'dark', fs: 'm', saveTo: 'download' }, get(K.set, {}));
 function applyConf() {
   document.documentElement.className = 'theme-' + conf.theme + ' fs-' + conf.fs;
   const meta = document.querySelector('meta[name=theme-color]');
@@ -235,6 +235,77 @@ addEventListener('message', (e) => {
   if (d.type === 'bgp-saved') { renderEvents(); renderOut(); }
 });
 
+// ---------------- ファイルの保存（保存先は設定でえらべます） ----------------
+const canPick = !!window.showSaveFilePicker;
+async function putFile(name, text, type) {
+  const blob = new Blob([text], { type: type || 'application/json' });
+  const how = conf.saveTo || 'download';
+  if (how === 'pick' && canPick) {
+    try {
+      const fh = await showSaveFilePicker({
+        suggestedName: name,
+        types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }],
+      });
+      const w = await fh.createWritable();
+      await w.write(blob); await w.close();
+      return 'えらんだ場所に保存しました（' + name + '）';
+    } catch (e) { if (e && e.name === 'AbortError') return 'やめました'; }
+  }
+  if (how === 'share' && navigator.canShare) {
+    const file = new File([blob], name, { type: blob.type });
+    if (navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: name }); return '送りました（' + name + '）'; }
+      catch (e) { if (e && e.name === 'AbortError') return 'やめました'; }
+    }
+  }
+  const a = h('a', { href: URL.createObjectURL(blob), download: name });
+  document.body.appendChild(a); a.click(); a.remove();
+  return 'ダウンロードに保存しました（' + name + '）';
+}
+
+// ---------------- バックアップ ----------------
+function backupData() {
+  const games = {};
+  for (const id of Object.keys(patches)) {
+    games[id] = { patch: patches[id], notes: get(K.notes(id), []), files: get(K.files(id), {}) };
+  }
+  return { format: 'gos-phone-backup', version: 1, at: now(), name: myName, conf, cur, games };
+}
+function backupName() {
+  const d = new Date();
+  const dd = d.getFullYear() + two(d.getMonth() + 1) + two(d.getDate());
+  return 'シナリオ付箋_バックアップ_' + dd + '.json';
+}
+function two(n) { return ('0' + n).slice(-2); }
+
+function restoreFrom(text) {
+  let b;
+  try { b = JSON.parse(text); } catch (e) { return '読めませんでした（ファイルがこわれているかもしれません）'; }
+  if (!b || b.format !== 'gos-phone-backup') return 'これはバックアップのファイルではないようです。';
+  const inFile = Object.keys(b.games || {}).length;
+  const msg = 'バックアップから戻します。\n\n'
+    + 'いまスマホにあるもの（ゲーム ' + Object.keys(patches).length + ' 個ぶんの付箋と会話）は、'
+    + 'ファイルの中身に置きかわります。\n'
+    + 'ファイルには ' + inFile + ' 個のゲームが入っています。\n\nよろしいですか？';
+  if (!confirm(msg)) return 'やめました';
+  for (const id of Object.keys(patches)) { localStorage.removeItem(K.notes(id)); localStorage.removeItem(K.files(id)); }
+  patches = {};
+  for (const id in (b.games || {})) {
+    const g = b.games[id] || {};
+    if (!g.patch) continue;
+    patches[id] = g.patch;
+    set(K.notes(id), g.notes || []);
+    set(K.files(id), g.files || {});
+  }
+  if (!set(K.patches, patches)) return '保存領域がいっぱいで、戻せませんでした';
+  if (b.name) { myName = b.name; set(K.name, myName); }
+  if (b.conf) { conf = Object.assign(conf, b.conf); set(K.set, conf); applyConf(); }
+  cur = (b.cur && patches[b.cur]) ? b.cur : (Object.keys(patches)[0] || '');
+  set(K.cur, cur);
+  renderAll();
+  return Object.keys(patches).length + ' 個のゲームを戻しました。';
+}
+
 // ---------------- おみやげ ----------------
 function souvenir() {
   const p = patch();
@@ -285,11 +356,8 @@ function outName() {
   return ((p && p.game && p.game.id) || 'game') + '_おみやげ_' + dd + '.json';
 }
 
-$('#outSave').onclick = () => {
-  const blob = new Blob([JSON.stringify(souvenir(), null, 1)], { type: 'application/json' });
-  const a = h('a', { href: URL.createObjectURL(blob), download: outName() });
-  document.body.appendChild(a); a.click(); a.remove();
-  $('#outLog').textContent = 'ファイルに保存しました。パソコンへ送ってください。';
+$('#outSave').onclick = async () => {
+  $('#outLog').textContent = await putFile(outName(), JSON.stringify(souvenir(), null, 1));
 };
 
 $('#outShare').onclick = async () => {
@@ -343,11 +411,38 @@ $('#setToOut').onclick = () => go('scrOut');
 $('#setName').oninput = (e) => { myName = e.target.value.trim(); set(K.name, myName); };
 for (const b of $$('#setTheme button')) b.onclick = () => { conf.theme = b.dataset.theme; set(K.set, conf); applyConf(); renderSet(); };
 for (const b of $$('#setFs button')) b.onclick = () => { conf.fs = b.dataset.fs; set(K.set, conf); applyConf(); renderSet(); };
+for (const b of $$('#setSaveTo button')) b.onclick = () => {
+  if (b.dataset.save === 'pick' && !canPick) { $('#bkLog').textContent = 'このブラウザでは「場所をえらぶ」は使えません。'; return; }
+  conf.saveTo = b.dataset.save; set(K.set, conf); renderSet();
+};
+$('#bkMake').onclick = async () => {
+  $('#bkLog').textContent = 'つくっています…';
+  $('#bkLog').textContent = await putFile(backupName(), JSON.stringify(backupData()));
+};
+$('#bkLoad').onclick = () => $('#bkInput').click();
+$('#bkInput').onchange = (e) => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { $('#bkLog').textContent = restoreFrom(String(r.result)); };
+  r.readAsText(f, 'utf-8');
+};
 
 function renderSet() {
   $('#setName').value = myName;
   $$('#setTheme button').forEach(b => b.classList.toggle('on', b.dataset.theme === conf.theme));
   $$('#setFs button').forEach(b => b.classList.toggle('on', b.dataset.fs === conf.fs));
+  $$('#setSaveTo button').forEach(b => {
+    b.classList.toggle('on', b.dataset.save === conf.saveTo);
+    if (b.dataset.save === 'pick' && !canPick) b.style.opacity = '.45';
+  });
+  $('#saveToHint').textContent = conf.saveTo === 'share'
+    ? '「送る」…… ほかのアプリ（Googleドライブ・LINEなど）へ渡して保存します。'
+    : conf.saveTo === 'pick'
+      ? '「場所をえらぶ」…… 保存するフォルダをそのつど選びます。'
+        + (canPick ? '' : '（このブラウザでは使えないので、ダウンロードになります）')
+      : '「ダウンロード」…… この端末のダウンロードフォルダに入ります。';
   const ids = Object.keys(patches);
   $('#setGames').textContent = ids.length
     ? '読みこんだゲーム ' + ids.length + ' 個　／　付箋 ' + notes().length + ' 枚'

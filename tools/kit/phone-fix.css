@@ -1,0 +1,44 @@
+/* スマホの縦画面用。パソコン版のエディタ（kit.css）のあとに重ねて、
+   色や形はそのままに、3つの列をたてに並べ直します。
+   横に広い画面（パソコン・タブレット横）では、何も変わりません。 */
+@media (max-width: 760px) {
+
+  html, body { height: auto; }
+  body { padding-top: 46px; }
+
+  /* 3列 → 1列 */
+  .wrap { flex-direction: column; height: auto; }
+  .col { overflow: visible; width: 100% !important; border: 0 !important; }
+  .left { border-bottom: 1px solid var(--line) !important; }
+  .center { padding: 12px 12px 90px; }
+  .right { padding: 12px 12px 90px; }
+
+  /* 上の切りかえバー（phonefix.js が作ります） */
+  #pfbar { position: fixed; top: 0; left: 0; right: 0; z-index: 60; display: flex;
+    background: rgba(20, 26, 24, .97); border-bottom: 1px solid var(--line); }
+  #pfbar button { flex: 1; border: 0; border-radius: 0; background: transparent; color: var(--dim);
+    padding: 12px 0 13px; font-size: 13px; font-family: inherit; }
+  #pfbar button.on { color: var(--accent); font-weight: 700; box-shadow: inset 0 2px 0 var(--accent); }
+  body.pf-left   .center, body.pf-left   .right  { display: none; }
+  body.pf-center .left,   body.pf-center .right  { display: none; }
+  body.pf-right  .left,   body.pf-right  .center { display: none; }
+
+  /* 指で押せる大きさに・画面からはみ出さないように */
+  .bar { gap: 6px; }
+  .bar button, .bar select { padding: 9px 12px; }
+  input[type=text], input[type=number], textarea, select { font-size: 16px; }  /* iPhoneで勝手に拡大しないように */
+  .head .when select, .head .row select { max-width: 100%; }
+  .head .when, .head .row { gap: 6px; }
+  .card.say select.who { width: 108px; }
+  .bub textarea.btext { min-width: 0; }
+  .bcol { max-width: 88%; }
+  textarea.nartext { min-width: 0; width: 100%; }
+  .narwrap { max-width: 100%; }
+  .optHead input { width: 100%; }
+  .phone { max-width: 100%; }
+  .list { max-height: none; }
+
+  /* 指では hover できないので、編集ボタンはいつも出しておく */
+  .btools { opacity: .85; }
+  .card .del, .chip2 .btools, .brow .btools { opacity: .85; }
+}

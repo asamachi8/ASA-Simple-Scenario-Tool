@@ -1,18 +1,20 @@
 // オフラインでも開けるように、アプリ本体を控えておく。
 // 中身（パッチ・付箋）はブラウザの中に入っているので、通信はいりません。
-const CACHE = 'bgp-v1';
+const CACHE = 'bgp-v2';
 const FILES = [
   './',
   './index.html',
   './css/app.css',
   './js/app.js',
   './js/boot.js',
+  './js/phonefix.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './tools/event_editor.html',
   './tools/kit/event_editor.js',
   './tools/kit/kit.css',
+  './tools/kit/phone-fix.css',
 ];
 
 self.addEventListener('install', (e) => {

@@ -156,6 +156,23 @@
       </div>
 
       <div class="block">
+        <div class="ttl">バックアップ</div>
+        <div class="hint">読みこんだゲーム・付箋・会話の変更・設定を、ぜんぶ1つのファイルにします。
+          スマホを変えるときや、ブラウザのデータを消す前に作っておいてください。</div>
+        <div class="hint" style="margin-top:12px">保存先</div>
+        <div class="segment" id="setSaveTo">
+          <button data-save="download">ダウンロード</button><button data-save="share">送る</button><button data-save="pick">場所をえらぶ</button>
+        </div>
+        <div class="hint" id="saveToHint"></div>
+        <div class="row">
+          <button id="bkMake" class="primary">バックアップを作る</button>
+          <button id="bkLoad">バックアップから戻す</button>
+        </div>
+        <input type="file" id="bkInput" accept=".json,application/json" hidden>
+        <div class="hint" id="bkLog"></div>
+      </div>
+
+      <div class="block">
         <div class="ttl">このアプリについて</div>
         <div class="hint">シナリオ付箋 v1<br>
           書いたものは、この端末のブラウザの中だけに保存されます。
