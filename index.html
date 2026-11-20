@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ja" class="theme-dark fs-m">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#141a18">
+<title>シナリオ付箋</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<header id="top">
+  <div class="bar">
+    <select id="gameSel" aria-label="ゲームをえらぶ"></select>
+    <span class="sp"></span>
+    <button id="who" class="mini" title="設定">⚙ 設定</button>
+  </div>
+</header>
+
+<main>
+  <!-- シナリオ -->
+  <section id="scrScenario" class="screen on">
+    <div id="scenarioBox"></div>
+  </section>
+
+  <!-- 会話イベント -->
+  <section id="scrEvents" class="screen">
+    <div class="pad">
+      <p class="hint">パソコンの「イベント・会話」と同じ画面です。横向きにすると見やすくなります。
+        保存すると、このスマホの中にたまり、「おみやげ」に入ります。</p>
+      <div class="row">
+        <button id="evOpen" class="primary">イベント・会話をひらく</button>
+        <button id="evWide" class="mini">全画面</button>
+      </div>
+      <div id="evSaved" class="hint"></div>
+    </div>
+    <div id="evFrameWrap"></div>
+  </section>
+
+  <!-- おみやげ -->
+  <section id="scrOut" class="screen">
+    <div class="pad">
+      <h2>おみやげ</h2>
+      <p class="hint">書いた付箋と、イベントの変更を1つのファイルにまとめます。
+        パソコンの付箋「スマホへ渡す」で読み込むと、反映できます。</p>
+      <div id="outSum" class="sum"></div>
+      <div class="row">
+        <button id="outShare" class="primary">おみやげを送る</button>
+        <button id="outSave">ファイルに保存</button>
+      </div>
+      <h2>ゲームのデータ（パッチ）</h2>
+      <p class="hint">パソコンの付箋「スマホへ渡す」で書き出したファイルを読み込みます。
+        LINEやDiscordで受け取ったファイルを、そのまま選べます。</p>
+      <div class="row">
+        <button id="patchFile" class="primary">パッチのファイルを選ぶ</button>
+        <button id="patchPaste">貼り付けて読み込む</button>
+      </div>
+      <input type="file" id="patchInput" accept=".json,.txt,application/json" hidden>
+      <div id="patchList" class="list"></div>
+      <div id="outLog" class="hint"></div>
+    </div>
+  </section>
+
+  <!-- 設定 -->
+  <section id="scrSet" class="screen">
+    <div class="pad">
+
+      <details class="howto">
+        <summary>使い方をみる</summary>
+        <div class="in">
+          <h4>これは何をするもの？</h4>
+          <p>パソコンで作っているゲームの<b>物語をスマホで読んで</b>、
+            「ここを直したい」と思ったところに<b>付箋（ふせん）</b>を貼る道具です。
+            会話のセリフも、ここで書けます。</p>
+          <p>書いたものは、そのままでは相手に届きません。
+            さいごに<b>「おみやげ」を送る</b>ところまでやってください。</p>
+
+          <h4>1. ゲームのデータを読みこむ（はじめに1回）</h4>
+          <ol>
+            <li>LINEやDiscordで届いた <b class="k">◯◯_パッチ_日付.json</b> を、スマホに保存します。</li>
+            <li>下の <b class="k">おみやげ</b> を押します。</li>
+            <li><b class="k">パッチのファイルを選ぶ</b> を押して、そのファイルを選びます。</li>
+          </ol>
+          <p>読みこむと、上の欄にゲームの名前が出ます。
+            ゲームがいくつもあるときは、この欄で切り替えます。</p>
+
+          <h4>2. 物語を読む</h4>
+          <p>下の <b class="k">シナリオ</b> を押すと、場面が上から順に並びます。
+            <b>1日目・2日目…</b>の区切りと、<b>朝・昼・夜</b>の色のしるしが目印です。</p>
+          <p>長い文はとちゅうで切れています。<b class="k">…ぜんぶ読む</b> を押すと最後まで出ます。</p>
+          <p>ここでは<b>読むだけ</b>です。物語そのものは、パソコンでしか直せません。</p>
+
+          <h4>3. 付箋を貼る</h4>
+          <ol>
+            <li>気になった場面の <b class="k">＋ 付箋を貼る</b> を押します。</li>
+            <li>思ったことを書いて、<b class="k">貼る</b> を押します。</li>
+          </ol>
+          <ul>
+            <li>物語ぜんたいへの付箋は、いちばん上の <b class="k">＋ ぜんたいに付箋を貼る</b> から。</li>
+            <li>貼った付箋は、<b>押すと書き直し</b>、右上の <b class="k">×</b> ではがせます。</li>
+            <li>だれが書いたか残るので、下の <b class="k">あなたの名前</b> を先に決めておいてください。</li>
+          </ul>
+
+          <h4>4. 会話（セリフ）を書く</h4>
+          <ol>
+            <li>下の <b class="k">会話</b> → <b class="k">イベント・会話をひらく</b> を押します。</li>
+            <li>パソコンと同じ画面が出ます。<b class="k">全画面</b> を押すと広く使えます。</li>
+            <li>書けたら、その画面の中の <b class="k">ゲームに保存</b> を押します。</li>
+          </ol>
+          <p>「保存しました」と出ますが、入るのは<b>このスマホの中</b>です。ゲームにはまだ入りません。</p>
+
+          <h4>5. おみやげを送る（ここまでやって完了）</h4>
+          <ol>
+            <li>下の <b class="k">おみやげ</b> を押します。</li>
+            <li>付箋の数と、イベントの数をたしかめます。</li>
+            <li><b class="k">おみやげを送る</b> を押して、パソコンの人へ送ります。</li>
+          </ol>
+          <p>うまく送れないときは <b class="k">ファイルに保存</b> を押して、
+            保存されたファイルを自分で送ってください。</p>
+
+          <h4>気をつけること</h4>
+          <ul>
+            <li>付箋も会話も、<b>おみやげを送るまで相手に届きません。</b>こまめに送ってください。</li>
+            <li>ブラウザの「サイトのデータを削除」をすると、書いたものは消えます。</li>
+            <li>新しいパッチを読みこんでも、<b>自分の付箋は消えません。</b></li>
+            <li>部屋・ステージづくりは、スマホではできません。</li>
+          </ul>
+        </div>
+      </details>
+
+      <div class="block">
+        <div class="ttl">あなたの名前</div>
+        <div class="hint">付箋に「だれが書いたか」が残ります。</div>
+        <div class="row"><input type="text" id="setName" placeholder="例: あさ" style="flex:1;min-width:0;
+          background:var(--field);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:10px;"></div>
+      </div>
+
+      <div class="block">
+        <div class="ttl">見た目</div>
+        <div class="hint">テーマ</div>
+        <div class="segment" id="setTheme">
+          <button data-theme="light">ライト</button><button data-theme="dark">ダーク</button>
+        </div>
+        <div class="hint" style="margin-top:12px">文字サイズ</div>
+        <div class="segment" id="setFs">
+          <button data-fs="s">小</button><button data-fs="m">中</button><button data-fs="l">大</button>
+        </div>
+        <div class="hint">「会話」の画面だけは、パソコンと同じ見た目のままです。</div>
+      </div>
+
+      <div class="block">
+        <div class="ttl">ゲームのデータ</div>
+        <div class="hint" id="setGames"></div>
+        <div class="row"><button id="setToOut">おみやげの画面へ</button></div>
+      </div>
+
+      <div class="block">
+        <div class="ttl">このアプリについて</div>
+        <div class="hint">シナリオ付箋 v1<br>
+          書いたものは、この端末のブラウザの中だけに保存されます。
+          通信もアカウントもサーバーもありません。</div>
+      </div>
+
+    </div>
+  </section>
+</main>
+
+<nav id="tabs">
+  <button data-go="scrScenario" class="on">シナリオ</button>
+  <button data-go="scrEvents">会話</button>
+  <button data-go="scrOut">おみやげ</button>
+  <button data-go="scrSet">設定</button>
+</nav>
+
+<div id="modal" class="modal" hidden><div class="in" id="modalIn"></div></div>
+
+<script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,377 @@
+// シナリオ付箋（スマホ用）
+// ・パソコンで書き出した「パッチ」を読みこんで、シナリオを確認する
+// ・場面ごとに付箋（コメント）を貼る
+// ・会話イベントは、パソコンと同じエディタをそのまま使う
+// ・書いたものは「おみやげ」1ファイルにまとめて、パソコンへ返す
+(function () {
+
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+const h = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const k in attrs) {
+    if (k === 'class') e.className = attrs[k];
+    else if (k === 'style') e.style.cssText = attrs[k];
+    else if (k.startsWith('on')) e[k] = attrs[k];
+    else if (attrs[k] !== null && attrs[k] !== undefined) e.setAttribute(k, attrs[k]);
+  }
+  for (const c of kids) if (c != null) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+  return e;
+};
+
+// ---------------- しまい場所（このスマホの中だけ） ----------------
+const K = {
+  patches: 'bgp_patches',
+  cur: 'bgp_cur',
+  name: 'bgp_name',
+  set: 'bgp_set',
+  notes: (g) => 'bgp_notes_' + g,
+  files: (g) => 'bgp_files_' + g,
+};
+const get = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
+const set = (k, v) => {
+  try { localStorage.setItem(k, JSON.stringify(v)); return true; }
+  catch (e) { alert('スマホの保存領域がいっぱいかもしれません。おみやげを書き出して、古いゲームを外してください。'); return false; }
+};
+
+let patches = get(K.patches, {});
+let cur = get(K.cur, '');
+let myName = get(K.name, '');
+let conf = Object.assign({ theme: 'dark', fs: 'm' }, get(K.set, {}));
+function applyConf() {
+  document.documentElement.className = 'theme-' + conf.theme + ' fs-' + conf.fs;
+  const meta = document.querySelector('meta[name=theme-color]');
+  if (meta) meta.setAttribute('content', conf.theme === 'dark' ? '#141a18' : '#f6f3ea');
+}
+applyConf();
+if (!patches[cur]) cur = Object.keys(patches)[0] || '';
+
+const patch = () => patches[cur] || null;
+const notes = () => get(K.notes(cur), []);
+const setNotes = (v) => set(K.notes(cur), v);
+const files = () => get(K.files(cur), {});
+const uid = () => 'n' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
+const now = () => new Date().toISOString();
+const ymd = (iso) => { const d = new Date(iso); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); };
+
+// ---------------- 画面の切りかえ ----------------
+function go(id) {
+  $$('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+  $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.go === id));
+  scrollTo(0, 0);
+  if (id === 'scrOut') renderOut();
+  if (id === 'scrEvents') renderEvents();
+  if (id === 'scrSet') renderSet();
+}
+$$('#tabs button').forEach(b => b.onclick = () => go(b.dataset.go));
+
+// ---------------- ゲームのえらび口 ----------------
+function renderGames() {
+  const sel = $('#gameSel');
+  sel.innerHTML = '';
+  const ids = Object.keys(patches);
+  if (!ids.length) {
+    sel.appendChild(h('option', { value: '' }, 'パッチがありません'));
+    return;
+  }
+  for (const id of ids) sel.appendChild(h('option', { value: id }, (patches[id].game && patches[id].game.name) || id));
+  sel.value = cur;
+}
+$('#gameSel').onchange = (e) => { cur = e.target.value; set(K.cur, cur); renderAll(); };
+
+// ---------------- シナリオ（確認用） ----------------
+function slotOf(p, id) { return ((p.scenario.timeline || {}).slots || []).find(s => s.id === id); }
+
+// 新しい形（timeline）でも、古い形（days / day / slot）でも読めるようにする
+function lines(p) {
+  const sc = p.scenario || {};
+  const scenes = sc.scenes || [];
+  const tl = sc.timeline || {};
+  const out = [];
+  const used = new Set();
+  const slots = tl.slots && tl.slots.length ? tl.slots
+    : [{ id: 'morning', label: '朝', color: '#f0d089' }, { id: 'noon', label: '昼', color: '#9ccbe8' }, { id: 'night', label: '夜', color: '#9f93cf' }];
+  const rows = tl.rows && tl.rows.length ? tl.rows
+    : Array.from({ length: Math.max(1, +sc.days || 8) }, (_, i) => ({ id: 'd' + (i + 1), kind: 'day', label: (i + 1) + '日目' }));
+  const rowOf = (s) => s.row || (s.day ? 'd' + s.day : '');
+  const key = (s) => (s.time || '99:99');
+  for (const r of rows) {
+    if (r.kind === 'chapter') { out.push({ head: r.label, chapter: true }); continue; }
+    const inRow = scenes.filter(s => rowOf(s) === r.id);
+    out.push({ head: r.label, count: inRow.length });
+    for (const sl of slots) {
+      const list = inRow.filter(s => s.slot === sl.id).sort((a, b) => key(a).localeCompare(key(b)));
+      for (const s of list) { out.push({ scene: s, slot: sl }); used.add(s.id); }
+    }
+    for (const s of inRow) if (!used.has(s.id)) { out.push({ scene: s }); used.add(s.id); }
+  }
+  const rest = scenes.filter(s => !used.has(s.id));
+  if (rest.length) { out.push({ head: '時間を決めていない' }); for (const s of rest) out.push({ scene: s }); }
+  return out;
+}
+
+function renderScenario() {
+  const box = $('#scenarioBox');
+  box.innerHTML = '';
+  const p = patch();
+  if (!p) {
+    box.appendChild(h('div', { class: 'empty' },
+      'まだゲームのデータがありません。', h('br'),
+      '下の「おみやげ」から、パッチのファイルを読みこんでください。'));
+    return;
+  }
+  // ぜんたいへの付箋
+  box.appendChild(h('div', { class: 'head' }, (p.game && p.game.name) || 'ゲーム'));
+  box.appendChild(sceneBlock({ id: '*', title: '物語ぜんたいへの付箋', body: '' }, null, true));
+
+  const list = lines(p);
+  if (!list.some(x => x.scene)) {
+    box.appendChild(h('div', { class: 'empty' }, 'このパッチには、まだ場面が入っていません。'));
+    return;
+  }
+  for (const x of list) {
+    if (x.head) {
+      box.appendChild(h('div', { class: 'head' + (x.chapter ? ' chapter' : '') }, x.head));
+      continue;
+    }
+    box.appendChild(sceneBlock(x.scene, x.slot, false));
+  }
+}
+
+function sceneBlock(s, slot, whole) {
+  const wrap = h('div', { class: 'scene' });
+  wrap.appendChild(h('div', { class: 't' }, s.title || '（名前のない場面）'));
+  const meta = h('div', { class: 'meta' });
+  if (slot) {
+    const sp = h('span', { class: 'slot' }, slot.label);
+    sp.style.background = slot.color || '#8aa39a';
+    meta.appendChild(sp);
+  }
+  if (s.time) meta.appendChild(h('span', { class: 'time' }, s.time));
+  for (const w of String(s.who || '').split(/[,、]/).map(x => x.trim()).filter(Boolean)) meta.appendChild(h('span', { class: 'who' }, w));
+  if (s.stage) meta.appendChild(h('span', { class: 'who' }, placeName(s.stage)));
+  if (meta.children.length) wrap.appendChild(meta);
+
+  if (s.body) {
+    const body = h('div', { class: 'body clip' }, s.body);
+    const more = h('div', { class: 'more' }, '…ぜんぶ読む');
+    more.onclick = () => {
+      const open = !body.classList.contains('clip');
+      body.classList.toggle('clip', !open);
+      more.textContent = open ? '…ぜんぶ読む' : 'とじる';
+    };
+    wrap.appendChild(body);
+    if (s.body.length > 70) wrap.appendChild(more);
+  }
+
+  const box = h('div', { class: 'notes' });
+  const mine = notes().filter(n => n.scene === s.id);
+  for (const n of mine) {
+    const el = h('div', { class: 'note' }, n.text);
+    el.appendChild(h('span', { class: 'by' }, (n.by || '名無し') + '　' + ymd(n.at)));
+    el.appendChild(h('span', {
+      class: 'x', onclick: () => { if (confirm('この付箋をはがしますか？')) { setNotes(notes().filter(x => x.id !== n.id)); renderScenario(); } },
+    }, '×'));
+    el.onclick = (e) => { if (!e.target.classList.contains('x')) editNote(n, s); };
+    box.appendChild(el);
+  }
+  box.appendChild(h('button', { class: 'addnote', onclick: () => editNote(null, s) },
+    whole ? '＋ ぜんたいに付箋を貼る' : '＋ 付箋を貼る'));
+  wrap.appendChild(box);
+  return wrap;
+}
+
+function placeName(id) {
+  const p = patch();
+  const pl = p && p.places && p.places[id];
+  return (pl && pl.name) || id;
+}
+
+function editNote(note, scene) {
+  const ta = h('textarea', { placeholder: '気づいたこと、直したいこと、足したい場面など' });
+  ta.value = note ? note.text : '';
+  openModal('付箋', [
+    h('div', { class: 'hint' }, scene.title || ''),
+    ta,
+    h('div', { class: 'row' },
+      h('button', {
+        class: 'primary', onclick: () => {
+          const t = ta.value.trim();
+          if (!t) { ta.focus(); return; }
+          const list = notes();
+          if (note) { note.text = t; note.at = now(); setNotes(list.map(n => n.id === note.id ? note : n)); }
+          else list.push({ id: uid(), scene: scene.id, sceneTitle: scene.title || '', text: t, by: myName || '名無し', at: now() }), setNotes(list);
+          closeModal(); renderScenario();
+        },
+      }, '貼る'),
+      h('button', { onclick: closeModal }, 'やめる')),
+  ]);
+  setTimeout(() => ta.focus(), 50);
+}
+
+// ---------------- 会話イベント（パソコンと同じエディタ） ----------------
+function renderEvents() {
+  const n = Object.keys(files()).length;
+  $('#evSaved').textContent = n ? 'このスマホに、イベントの変更が ' + n + ' ファイルぶん たまっています。' : '';
+  $('#evOpen').disabled = !patch();
+}
+$('#evOpen').onclick = () => {
+  if (!patch()) return;
+  const wrap = $('#evFrameWrap');
+  wrap.innerHTML = '';
+  wrap.appendChild(h('iframe', { src: 'tools/event_editor.html?g=' + encodeURIComponent(cur) + '&t=' + Date.now(), title: 'イベント・会話' }));
+  $('#evOpen').textContent = '開き直す';
+};
+$('#evWide').onclick = () => {
+  if (!$('#evFrameWrap').firstChild) $('#evOpen').click();
+  document.body.classList.add('wide');
+};
+const exitWide = h('button', { id: 'exitWide', onclick: () => document.body.classList.remove('wide') }, '全画面をやめる');
+document.body.appendChild(exitWide);
+
+// エディタ（iframe）からの知らせ
+addEventListener('message', (e) => {
+  const d = e.data || {};
+  if (d.type === 'bgp-saved') { renderEvents(); renderOut(); }
+});
+
+// ---------------- おみやげ ----------------
+function souvenir() {
+  const p = patch();
+  return {
+    format: 'gos-phone-souvenir', version: 1,
+    game: cur, gameName: (p && p.game && p.game.name) || cur,
+    by: myName || '名無し', at: now(),
+    notes: notes(),
+    files: files(),
+  };
+}
+
+function renderOut() {
+  const p = patch();
+  const n = notes().length, f = Object.keys(files()).length;
+  $('#outSum').innerHTML = '';
+  $('#outSum').appendChild(h('div', {}, p ? ((p.game && p.game.name) || cur) : 'ゲームがえらばれていません'));
+  $('#outSum').appendChild(h('div', { class: 'hint' }, '付箋 ' + n + ' 枚　／　イベントの変更 ' + f + ' ファイル'));
+  $('#outShare').disabled = !p || (!n && !f);
+  $('#outSave').disabled = !p || (!n && !f);
+
+  const list = $('#patchList');
+  list.innerHTML = '';
+  for (const id of Object.keys(patches)) {
+    const g = patches[id].game || {};
+    const row = h('div', { class: 'item' + (id === cur ? ' on' : ''), onclick: () => { cur = id; set(K.cur, cur); renderAll(); } },
+      h('div', { class: 'n' }, h('b', {}, g.name || id),
+        h('span', {}, (patches[id].scenario && (patches[id].scenario.scenes || []).length || 0) + ' 場面　'
+          + ymd(patches[id].madeAt || now()) + ' のデータ')),
+      h('button', {
+        class: 'mini', onclick: (e) => {
+          e.stopPropagation();
+          if (!confirm('「' + (g.name || id) + '」を外しますか？\n（この中の付箋とイベントの変更も消えます）')) return;
+          delete patches[id]; set(K.patches, patches);
+          localStorage.removeItem(K.notes(id)); localStorage.removeItem(K.files(id));
+          if (cur === id) cur = Object.keys(patches)[0] || '';
+          set(K.cur, cur); renderAll();
+        },
+      }, '外す'));
+    list.appendChild(row);
+  }
+}
+
+function outName() {
+  const p = patch();
+  const d = new Date();
+  const dd = d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2);
+  return ((p && p.game && p.game.id) || 'game') + '_おみやげ_' + dd + '.json';
+}
+
+$('#outSave').onclick = () => {
+  const blob = new Blob([JSON.stringify(souvenir(), null, 1)], { type: 'application/json' });
+  const a = h('a', { href: URL.createObjectURL(blob), download: outName() });
+  document.body.appendChild(a); a.click(); a.remove();
+  $('#outLog').textContent = 'ファイルに保存しました。パソコンへ送ってください。';
+};
+
+$('#outShare').onclick = async () => {
+  const text = JSON.stringify(souvenir(), null, 1);
+  const file = new File([text], outName(), { type: 'application/json' });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: outName() });
+      $('#outLog').textContent = '送りました。';
+      return;
+    }
+  } catch (e) { /* 送るのをやめたとき */ }
+  $('#outSave').click();
+};
+
+// ---------------- パッチの読みこみ ----------------
+function takePatch(text, how) {
+  let p;
+  try { p = JSON.parse(text); } catch (e) { $('#outLog').textContent = '読めませんでした（ファイルがこわれているかもしれません）'; return; }
+  if (!p || p.format !== 'gos-phone-patch') { $('#outLog').textContent = 'これはゲームのパッチではないようです。'; return; }
+  const id = (p.game && p.game.id) || 'game';
+  const had = !!patches[id];
+  patches[id] = p;
+  if (!set(K.patches, patches)) return;
+  cur = id; set(K.cur, cur);
+  renderAll();
+  $('#outLog').textContent = (p.game.name || id) + ' を' + (had ? '新しくしました' : '読みこみました')
+    + (had ? '（付箋はそのまま残っています）' : '') + '。' + how;
+}
+
+$('#patchFile').onclick = () => $('#patchInput').click();
+$('#patchInput').onchange = (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => takePatch(String(r.result), '');
+  r.readAsText(f, 'utf-8');
+  e.target.value = '';
+};
+$('#patchPaste').onclick = () => {
+  const ta = h('textarea', { placeholder: 'パソコンでコピーしたパッチを、ここに貼り付けます' });
+  openModal('貼り付けて読み込む', [ta, h('div', { class: 'row' },
+    h('button', { class: 'primary', onclick: () => { const t = ta.value.trim(); closeModal(); if (t) takePatch(t, ''); } }, '読みこむ'),
+    h('button', { onclick: closeModal }, 'やめる'))]);
+  setTimeout(() => ta.focus(), 50);
+};
+
+// ---------------- 設定 ----------------
+$('#who').onclick = () => go('scrSet');
+$('#setToOut').onclick = () => go('scrOut');
+$('#setName').oninput = (e) => { myName = e.target.value.trim(); set(K.name, myName); };
+for (const b of $$('#setTheme button')) b.onclick = () => { conf.theme = b.dataset.theme; set(K.set, conf); applyConf(); renderSet(); };
+for (const b of $$('#setFs button')) b.onclick = () => { conf.fs = b.dataset.fs; set(K.set, conf); applyConf(); renderSet(); };
+
+function renderSet() {
+  $('#setName').value = myName;
+  $$('#setTheme button').forEach(b => b.classList.toggle('on', b.dataset.theme === conf.theme));
+  $$('#setFs button').forEach(b => b.classList.toggle('on', b.dataset.fs === conf.fs));
+  const ids = Object.keys(patches);
+  $('#setGames').textContent = ids.length
+    ? '読みこんだゲーム ' + ids.length + ' 個　／　付箋 ' + notes().length + ' 枚'
+    : 'まだゲームのデータがありません。おみやげの画面から、パッチを読みこんでください。';
+}
+function renderName() { /* 名前は設定画面で決めます */ }
+
+// ---------------- 小窓 ----------------
+function openModal(title, kids) {
+  const box = $('#modalIn');
+  box.innerHTML = '';
+  box.appendChild(h('h3', {}, title));
+  for (const k of kids) box.appendChild(k);
+  $('#modal').hidden = false;
+}
+function closeModal() { $('#modal').hidden = true; }
+$('#modal').onclick = (e) => { if (e.target.id === 'modal') closeModal(); };
+
+// ---------------- はじめの用意 ----------------
+function renderAll() { renderGames(); renderScenario(); renderEvents(); renderOut(); renderSet(); }
+renderAll();
+
+if ('serviceWorker' in navigator) {
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { /* 置き場所によっては使えない */ }));
+}
+
+})();
