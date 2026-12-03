@@ -1,6 +1,13 @@
 // オフラインでも開けるように、アプリ本体を控えておく。
 // 中身（パッチ・付箋）はブラウザの中に入っているので、通信はいりません。
-const CACHE = 'bgp-v2';
+//
+// ★ 大事なところ
+//   ・CACHE の名前は、アプリを作り直すたびに入れ替わります（下の BUILD の行）。
+//     名前が変わると古い控えは捨てられるので、新しいアプリがちゃんと出ます。
+//   ・読み込みは「まずネット、だめなら控え」です。
+//     こうしないと、一度ひらいた端末が古いままになってしまいます。
+const BUILD = '20261203-2316';
+const CACHE = 'bgp-' + BUILD;
 const FILES = [
   './',
   './index.html',
@@ -27,15 +34,23 @@ self.addEventListener('activate', (e) => {
     .then(() => self.clients.claim()));
 });
 
+// 版をアプリ側へ知らせる
+self.addEventListener('message', (e) => {
+  if (e.data === 'build' && e.source) e.source.postMessage({ build: BUILD });
+});
+
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  let url;
+  try { url = new URL(e.request.url); } catch (err) { return; }
+  if (url.origin !== location.origin) return;     // ほかのサイトのものは触らない
   e.respondWith(
-    caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || fetch(e.request).then((res) => {
+    fetch(e.request).then((res) => {
       if (res && res.ok && res.type === 'basic') {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(e.request, copy));
       }
       return res;
-    }).catch(() => hit))
+    }).catch(() => caches.match(e.request, { ignoreSearch: true }))
   );
 });

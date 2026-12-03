@@ -61,7 +61,7 @@ function go(id) {
   scrollTo(0, 0);
   if (id === 'scrOut') renderOut();
   if (id === 'scrEvents') renderEvents();
-  if (id === 'scrSet') renderSet();
+  if (id === 'scrSet') { renderSet(); showBuild(); }
 }
 $$('#tabs button').forEach(b => b.onclick = () => go(b.dataset.go));
 
@@ -536,8 +536,48 @@ function openModal(title, kids) {
 function closeModal() { $('#modal').hidden = true; }
 $('#modal').onclick = (e) => { if (e.target.id === 'modal') closeModal(); };
 
+// ---------------- アプリの新しさ（古いまま固まるのを防ぐ） ----------------
+// スマホのアプリは、一度ひらくと中身を控えて（キャッシュして）おきます。
+// パソコンで置きなおしたのに変わらないときは、ここから控えを捨てて取り直します。
+function showBuild() {
+  const el = $('#appBuild');
+  if (!el) return;
+  if (!navigator.serviceWorker || !navigator.serviceWorker.controller) {
+    el.textContent = '版：（まだ控えていません。ネットにつないで開くと控えます）';
+    return;
+  }
+  const ch = (e) => {
+    if (e.data && e.data.build) {
+      el.textContent = '版：' + e.data.build;
+      navigator.serviceWorker.removeEventListener('message', ch);
+    }
+  };
+  navigator.serviceWorker.addEventListener('message', ch);
+  try { navigator.serviceWorker.controller.postMessage('build'); } catch (e) { /* 古い端末 */ }
+  setTimeout(() => { if (/確認中/.test(el.textContent)) el.textContent = '版：（分かりませんでした）'; }, 1500);
+}
+
+$('#appUpdate') && ($('#appUpdate').onclick = async () => {
+  const log = $('#appUpLog');
+  log.textContent = '取り直しています…';
+  try {
+    if (navigator.serviceWorker) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map(r2 => r2.unregister()));
+    }
+    if (window.caches) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map(k => caches.delete(k)));
+    }
+    log.textContent = '取り直しました。画面を読み込み直します…';
+    setTimeout(() => location.reload(true), 700);
+  } catch (e) {
+    log.textContent = 'うまくいきませんでした：' + e.message;
+  }
+});
+
 // ---------------- はじめの用意 ----------------
-function renderAll() { renderGames(); renderScenario(); renderEvents(); renderOut(); renderSet(); }
+function renderAll() { renderGames(); renderScenario(); renderEvents(); renderOut(); renderSet(); showBuild(); }
 renderAll();
 
 if ('serviceWorker' in navigator) {
