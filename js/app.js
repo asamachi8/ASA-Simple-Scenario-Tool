@@ -71,7 +71,7 @@ function renderGames() {
   sel.innerHTML = '';
   const ids = Object.keys(patches);
   if (!ids.length) {
-    sel.appendChild(h('option', { value: '' }, 'パッチがありません'));
+    sel.appendChild(h('option', { value: '' }, 'まだありません'));
     return;
   }
   for (const id of ids) sel.appendChild(h('option', { value: id }, (patches[id].game && patches[id].game.name) || id));
@@ -115,9 +115,13 @@ function renderScenario() {
   box.innerHTML = '';
   const p = patch();
   if (!p) {
-    box.appendChild(h('div', { class: 'empty' },
+    const em = h('div', { class: 'empty' },
       'まだゲームのデータがありません。', h('br'),
-      '下の「おみやげ」から、パッチのファイルを読みこんでください。'));
+      'パソコンのゲームを続きから書くなら、下の「おみやげ」からパッチを読みこんでください。', h('br'), h('br'),
+      'パッチがなくても、ここから書きはじめられます。');
+    em.appendChild(h('div', { class: 'row', style: 'justify-content:center;margin-top:14px' },
+      h('button', { class: 'primary', onclick: () => { go('scrOut'); setTimeout(() => $('#newGame').click(), 60); } }, 'まっさらから作る')));
+    box.appendChild(em);
     return;
   }
   // ぜんたいへの付箋
@@ -388,6 +392,77 @@ function takePatch(text, how) {
     + (had ? '（付箋はそのまま残っています）' : '') + '。' + how;
 }
 
+// ---------------- まっさらから作る（パッチがなくても使える） ----------------
+// パッチと同じ形のデータを、その場で作ります。
+// あとは読みこんだときとまったく同じように、シナリオ・会話・おみやげが使えます。
+function blankId(name) {
+  const base = String(name || '').toLowerCase().replace(/[^a-z0-9_]/g, '') || 'new';
+  let id = base.slice(0, 16), n = 2;
+  while (patches[id]) { id = base.slice(0, 14) + n; n++; }
+  return id;
+}
+
+function makeBlank(name, kind) {
+  const id = blankId(name);
+  const sub = kind === '2.5d' ? 'ジャンプ' : '刈る';
+  return {
+    format: 'gos-phone-patch', version: 1, madeAt: now(), blank: true,
+    game: { id: id, name: name, kind: kind, prefix: id + '_' },
+    project: {
+      id: id, name: name, storagePrefix: id + '_',
+      subLabel: sub, subShort: sub,
+      titleArtLabel: 'タイトルの絵', assetFit: kind === '2.5d' ? 'fit' : 'off',
+      avoidLabel: 'ボタンを置かない範囲',
+    },
+    scenario: { days: 3, scenes: [], docs: [] },
+    characters: { hero: { name: '主人公' } },
+    areas: [
+      { id: 'common', name: '共通（どこでも）', maps: [] },
+      { id: 'area1', name: 'はじめの場所', maps: [] },
+    ],
+    eventFiles: { common: [], area1: [] },
+    places: {}, items: {}, flowers: {},
+  };
+}
+
+$('#newGame').onclick = () => {
+  const nm = h('input', { type: 'text', placeholder: '例: ゆうやけの町', maxlength: '30' });
+  const seg = h('div', { class: 'segment' },
+    h('button', { class: 'on', 'data-k': '2d' }, '2D 探索'),
+    h('button', { 'data-k': '2.5d' }, '2.5D 劇場'));
+  let kind = '2d';
+  seg.querySelectorAll('button').forEach((b) => {
+    b.onclick = () => {
+      kind = b.dataset.k;
+      seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    };
+  });
+  openModal('まっさらから作る', [
+    h('p', { class: 'hint' }, 'パソコンのパッチがなくても、ここから会話を書きはじめられます。'
+      + '書いたものは「おみやげ」で持ち帰って、パソコンのゲームへ取りこめます。'),
+    h('div', { class: 'row' }, nm),
+    h('div', { class: 'hint' }, 'どちらの作りにしますか（あとからでも関係ありません）'),
+    seg,
+    h('div', { class: 'row' },
+      h('button', {
+        class: 'primary', onclick: () => {
+          const name = nm.value.trim();
+          if (!name) { nm.focus(); return; }
+          const p2 = makeBlank(name, kind);
+          patches[p2.game.id] = p2;
+          if (!set(K.patches, patches)) return;
+          cur = p2.game.id; set(K.cur, cur);
+          closeModal();
+          renderAll();
+          go('scrEvents');
+          $('#outLog').textContent = '「' + name + '」を作りました。会話を書いて、おみやげで持ち帰れます。';
+        },
+      }, 'これで作る'),
+      h('button', { onclick: closeModal }, 'やめる')),
+  ]);
+  setTimeout(() => nm.focus(), 50);
+};
+
 $('#patchFile').onclick = () => $('#patchInput').click();
 $('#patchInput').onchange = (e) => {
   const f = e.target.files[0];
@@ -446,7 +521,7 @@ function renderSet() {
   const ids = Object.keys(patches);
   $('#setGames').textContent = ids.length
     ? '読みこんだゲーム ' + ids.length + ' 個　／　付箋 ' + notes().length + ' 枚'
-    : 'まだゲームのデータがありません。おみやげの画面から、パッチを読みこんでください。';
+    : 'まだゲームのデータがありません。おみやげの画面から、パッチを読みこむか「まっさらから作る」を押してください。';
 }
 function renderName() { /* 名前は設定画面で決めます */ }
 
