@@ -54,9 +54,12 @@ main{display:block;}
 .time{font-size:.73rem;color:#4c93b5;border:1px solid var(--line);border-radius:7px;padding:0 6px;}
 html.theme-dark .time{color:#8fd0e8;}
 .who{font-size:.73rem;border-radius:7px;padding:0 7px;border:1px solid var(--line);color:var(--dim);}
-.body{font-size:.94rem;margin-top:7px;white-space:pre-wrap;opacity:.9;}
-.body.clip{max-height:4.6em;overflow:hidden;}
-.more{font-size:.8rem;color:var(--accent);margin-top:3px;}
+.body{font-size:.94rem;margin-top:7px;white-space:pre-wrap;opacity:.9;line-height:1.75;
+  overflow-wrap:anywhere;word-break:normal;}
+/* 長い文は4行で止めます。行のとちゅうで切れないようにしてあります */
+.body.clip{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;}
+.more{display:inline-block;font-size:.8rem;color:var(--accent);margin-top:5px;
+  background:transparent;border:0;padding:4px 2px;cursor:pointer;}
 
 /* 付箋 */
 .notes{margin-top:9px;display:flex;flex-direction:column;gap:7px;}

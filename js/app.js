@@ -157,15 +157,18 @@ function sceneBlock(s, slot, whole) {
   if (meta.children.length) wrap.appendChild(meta);
 
   if (s.body) {
-    const body = h('div', { class: 'body clip' }, s.body);
-    const more = h('div', { class: 'more' }, '…ぜんぶ読む');
-    more.onclick = () => {
-      const open = !body.classList.contains('clip');
-      body.classList.toggle('clip', !open);
-      more.textContent = open ? '…ぜんぶ読む' : 'とじる';
-    };
+    // 短い文はそのまま、長い文だけ短くたたんで「ぜんぶ読む」を出します
+    const long = s.body.length > 70 || s.body.split('\n').length > 4;
+    const body = h('div', { class: 'body' + (long ? ' clip' : '') }, s.body);
     wrap.appendChild(body);
-    if (s.body.length > 70) wrap.appendChild(more);
+    if (long) {
+      const more = h('button', { class: 'more', type: 'button' }, '…ぜんぶ読む');
+      more.onclick = () => {
+        const nowClipped = body.classList.toggle('clip');
+        more.textContent = nowClipped ? '…ぜんぶ読む' : 'とじる';
+      };
+      wrap.appendChild(more);
+    }
   }
 
   const box = h('div', { class: 'notes' });
